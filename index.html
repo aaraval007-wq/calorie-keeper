@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Calorie Keeper</title>
+
+<!-- iOS home-screen app behavior -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Calories" />
+<meta name="theme-color" content="#0b0d10" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon.png" />
+
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ============ TODAY ============ -->
+  <section id="todayScreen" class="screen tab-screen">
+    <div class="date-bar">
+      <button class="icon-btn" id="prevDay" aria-label="Previous day">‹</button>
+      <button class="date-label" id="dateLabel">Today</button>
+      <button class="icon-btn" id="nextDay" aria-label="Next day">›</button>
+    </div>
+
+    <div class="scroll-body">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="ring-track" cx="100" cy="100" r="86" />
+          <circle class="ring-fill" id="ringFill" cx="100" cy="100" r="86" />
+        </svg>
+        <div class="ring-center">
+          <div class="ring-value" id="ringValue">0</div>
+          <div class="ring-unit">kcal eaten</div>
+          <div class="ring-sub" id="ringSub">no target set</div>
+        </div>
+      </div>
+
+      <div class="macro-row" id="macroRow"></div>
+
+      <div id="mealsList"></div>
+
+      <div class="weight-card" id="weightCard">
+        <div class="weight-info">
+          <span class="weight-label">Weight</span>
+          <span class="weight-value" id="weightValue">—</span>
+        </div>
+        <button class="ghost-btn" id="logWeightBtn">Log</button>
+      </div>
+
+      <div class="scroll-pad"></div>
+    </div>
+
+    <button class="fab" id="openLogBtn">＋ Log food</button>
+  </section>
+
+  <!-- ============ HISTORY ============ -->
+  <section id="historyScreen" class="screen tab-screen hidden">
+    <div class="screen-header"><h2>History</h2></div>
+    <div class="scroll-body">
+      <div id="historyList" class="day-list"></div>
+      <div class="scroll-pad"></div>
+    </div>
+  </section>
+
+  <!-- ============ INSIGHTS ============ -->
+  <section id="insightsScreen" class="screen tab-screen hidden">
+    <div class="screen-header"><h2>Insights</h2></div>
+    <div class="scroll-body">
+      <div class="chip-row seg" id="rangeChips">
+        <button class="chip selected" data-range="7">7 days</button>
+        <button class="chip" data-range="30">30 days</button>
+        <button class="chip" data-range="90">90 days</button>
+      </div>
+
+      <div class="stat-grid" id="statGrid"></div>
+
+      <div class="panel">
+        <div class="panel-title">Daily calories</div>
+        <div id="kcalChart" class="chart"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Average macro split</div>
+        <div id="macroSplit" class="split"></div>
+      </div>
+
+      <div class="panel" id="weightPanel">
+        <div class="panel-title">Weight trend</div>
+        <div id="weightChart" class="chart"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Most logged foods</div>
+        <div id="topFoods" class="top-foods"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Coach</div>
+        <p class="panel-note">Sends a summary of your last <span id="coachRange">7</span> days (totals only — no photos) to Claude for a read on how things are going.</p>
+        <button class="primary-btn" id="coachBtn">Ask Claude for insights</button>
+        <div id="coachOutput" class="coach-output hidden"></div>
+      </div>
+
+      <div class="scroll-pad"></div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="settingsScreen" class="screen tab-screen hidden">
+    <div class="screen-header"><h2>Settings</h2></div>
+    <div class="scroll-body">
+
+      <div class="panel">
+        <div class="panel-title">Daily targets</div>
+        <div class="chip-row seg" id="targetModeChips">
+          <button class="chip selected" data-mode="auto">Calculated</button>
+          <button class="chip" data-mode="manual">Manual</button>
+        </div>
+
+        <div id="autoTargetFields">
+          <div class="field-grid">
+            <label class="field"><span>Sex</span>
+              <select id="setSex"><option value="female">Female</option><option value="male">Male</option></select>
+            </label>
+            <label class="field"><span>Age</span>
+              <input id="setAge" type="number" inputmode="numeric" min="13" max="100" placeholder="30" />
+            </label>
+            <label class="field"><span>Height (cm)</span>
+              <input id="setHeight" type="number" inputmode="decimal" min="120" max="230" placeholder="170" />
+            </label>
+            <label class="field"><span>Weight (kg)</span>
+              <input id="setWeight" type="number" inputmode="decimal" min="30" max="300" step="0.1" placeholder="70" />
+            </label>
+          </div>
+          <label class="field"><span>Activity level</span>
+            <select id="setActivity">
+              <option value="1.2">Sedentary — desk job, little exercise</option>
+              <option value="1.375">Light — 1–3 workouts a week</option>
+              <option value="1.55" selected>Moderate — 3–5 workouts a week</option>
+              <option value="1.725">Active — 6–7 workouts a week</option>
+              <option value="1.9">Very active — physical job or training twice a day</option>
+            </select>
+          </label>
+          <label class="field"><span>Goal</span>
+            <select id="setGoal">
+              <option value="-0.5">Lose 0.5 kg / week</option>
+              <option value="-0.25">Lose 0.25 kg / week</option>
+              <option value="0" selected>Maintain weight</option>
+              <option value="0.25">Gain 0.25 kg / week</option>
+              <option value="0.5">Gain 0.5 kg / week</option>
+            </select>
+          </label>
+          <label class="field"><span>Goal weight (kg, optional)</span>
+            <input id="setGoalWeight" type="number" inputmode="decimal" min="30" max="300" step="0.1" placeholder="—" />
+          </label>
+          <div class="calc-out" id="calcOut"></div>
+        </div>
+
+        <div id="manualTargetFields" class="hidden">
+          <div class="field-grid">
+            <label class="field"><span>Calories</span>
+              <input id="setKcal" type="number" inputmode="numeric" min="800" max="8000" placeholder="2000" />
+            </label>
+            <label class="field"><span>Protein (g)</span>
+              <input id="setProtein" type="number" inputmode="numeric" min="0" max="500" placeholder="130" />
+            </label>
+            <label class="field"><span>Carbs (g)</span>
+              <input id="setCarbs" type="number" inputmode="numeric" min="0" max="900" placeholder="220" />
+            </label>
+            <label class="field"><span>Fat (g)</span>
+              <input id="setFat" type="number" inputmode="numeric" min="0" max="400" placeholder="65" />
+            </label>
+          </div>
+        </div>
+        <p class="panel-note">These are rough estimates from a standard formula, not medical advice. Talk to a doctor or dietitian before making big changes.</p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Claude API</div>
+        <p class="panel-note">Your key is stored only on this device and is sent straight to Anthropic — never to GitHub or anywhere else.</p>
+        <label class="field"><span>API key</span>
+          <input id="setApiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="sk-ant-..." />
+        </label>
+        <label class="field"><span>Model</span>
+          <select id="setModel">
+            <option value="claude-opus-5">Opus 5 — most accurate</option>
+            <option value="claude-sonnet-5">Sonnet 5 — faster, cheaper</option>
+            <option value="claude-haiku-4-5">Haiku 4.5 — cheapest</option>
+          </select>
+        </label>
+        <button class="ghost-btn wide" id="testClaudeBtn">Test connection</button>
+        <div class="status-line" id="claudeStatus"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">GitHub sync</div>
+        <p class="panel-note">Stores your diary as JSON in a repo you own. Use a private repo and a fine-grained token with <strong>Contents: Read and write</strong> on that repo only.</p>
+        <label class="field"><span>Token</span>
+          <input id="setGhToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="github_pat_..." />
+        </label>
+        <div class="field-grid">
+          <label class="field"><span>Owner</span>
+            <input id="setGhOwner" type="text" autocapitalize="none" spellcheck="false" placeholder="your-username" />
+          </label>
+          <label class="field"><span>Repo</span>
+            <input id="setGhRepo" type="text" autocapitalize="none" spellcheck="false" placeholder="calorie-data" />
+          </label>
+        </div>
+        <div class="field-grid">
+          <label class="field"><span>Branch</span>
+            <input id="setGhBranch" type="text" autocapitalize="none" spellcheck="false" placeholder="main" />
+          </label>
+          <label class="field"><span>Folder</span>
+            <input id="setGhPath" type="text" autocapitalize="none" spellcheck="false" placeholder="data" />
+          </label>
+        </div>
+        <button class="ghost-btn wide" id="syncNowBtn">Sync now</button>
+        <div class="status-line" id="syncStatus"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Favourites</div>
+        <div id="favManageList" class="fav-manage"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Data</div>
+        <button class="ghost-btn wide" id="exportBtn">Export everything as JSON</button>
+        <button class="ghost-btn wide danger" id="wipeBtn">Erase local data</button>
+      </div>
+
+      <div class="scroll-pad"></div>
+    </div>
+  </section>
+
+  <!-- ============ TAB BAR ============ -->
+  <nav class="tabbar" id="tabbar">
+    <button class="tab active" data-tab="todayScreen"><span class="tab-ico">◎</span>Today</button>
+    <button class="tab" data-tab="historyScreen"><span class="tab-ico">▤</span>History</button>
+    <button class="tab" data-tab="insightsScreen"><span class="tab-ico">◪</span>Insights</button>
+    <button class="tab" data-tab="settingsScreen"><span class="tab-ico">⚙</span>Settings</button>
+  </nav>
+
+  <!-- ============ LOG SHEET ============ -->
+  <div id="logModal" class="modal hidden">
+    <div class="modal-card tall">
+      <div class="sheet-head">
+        <h3 id="logTitle">Log food</h3>
+        <button class="text-btn" id="closeLogBtn">Close</button>
+      </div>
+
+      <div id="logInputStage">
+        <div class="chip-row" id="mealChips">
+          <button class="chip" data-meal="breakfast">Breakfast</button>
+          <button class="chip" data-meal="lunch">Lunch</button>
+          <button class="chip" data-meal="dinner">Dinner</button>
+          <button class="chip" data-meal="snack">Snack</button>
+        </div>
+
+        <textarea id="foodInput" rows="3" placeholder="Two scrambled eggs on sourdough toast with butter, and a flat white"></textarea>
+
+        <div id="photoPreviewWrap" class="photo-preview hidden">
+          <img id="photoPreview" alt="Meal photo" />
+          <button class="chip-x" id="removePhotoBtn" aria-label="Remove photo">✕</button>
+        </div>
+
+        <div class="btn-row">
+          <label class="ghost-btn photo-btn">
+            📷 Photo
+            <input type="file" id="photoInput" accept="image/*" capture="environment" hidden />
+          </label>
+          <button class="primary-btn small grow" id="estimateBtn">Estimate</button>
+        </div>
+
+        <div id="favQuick" class="fav-quick"></div>
+        <div class="status-line" id="logStatus"></div>
+      </div>
+
+      <div id="logResultStage" class="hidden">
+        <div class="result-total" id="resultTotal"></div>
+        <div class="assumptions" id="resultAssumptions"></div>
+        <div id="resultItems" class="result-items"></div>
+        <button class="ghost-btn wide" id="addItemBtn">+ Add an item</button>
+        <label class="check-row">
+          <input type="checkbox" id="saveFavCheck" />
+          <span>Also save as a favourite</span>
+        </label>
+        <div class="modal-actions">
+          <button class="text-btn" id="backToInputBtn">Back</button>
+          <span class="spacer"></span>
+          <button class="primary-btn small" id="saveEntryBtn">Save to diary</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ENTRY DETAIL ============ -->
+  <div id="entryModal" class="modal hidden">
+    <div class="modal-card">
+      <h3 id="entryTitle">Entry</h3>
+      <div id="entryBody"></div>
+      <div class="modal-actions">
+        <button class="text-btn danger" id="deleteEntryBtn">Delete</button>
+        <span class="spacer"></span>
+        <button class="text-btn" id="closeEntryBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ WEIGHT ============ -->
+  <div id="weightModal" class="modal hidden">
+    <div class="modal-card">
+      <h3>Log weight</h3>
+      <label class="field"><span>Weight (kg)</span>
+        <input id="weightInput" type="number" inputmode="decimal" step="0.1" min="20" max="400" placeholder="70.0" />
+      </label>
+      <div class="modal-actions">
+        <button class="text-btn danger" id="clearWeightBtn">Clear</button>
+        <span class="spacer"></span>
+        <button class="text-btn" id="cancelWeightBtn">Cancel</button>
+        <button class="primary-btn small" id="saveWeightBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
